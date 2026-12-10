@@ -38,6 +38,16 @@
   .log{max-height:220px;overflow:auto;font-size:13px;line-height:1.45}
   .log div{border-bottom:1px solid #23263300;padding:1px 0}
   .log .h{color:var(--mut)}
+  .selo{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;vertical-align:middle;letter-spacing:.5px}
+  .selo.real{background:#1f8a55;color:#fff}
+  .selo.sim{background:#4a4e63;color:#d6daea}
+  .card.real{border:2px solid #1f8a55}
+  .vered{font-size:22px;font-weight:600;color:#ff6b6b;margin:4px 0}
+  .tab{width:100%;border-collapse:collapse;font-size:14px}
+  .tab td{padding:3px 2px;border-bottom:1px solid var(--line);vertical-align:top}
+  .tab td:first-child{color:var(--mut);width:42%}
+  .fontes{font-size:13px;line-height:1.45;margin:4px 0 0;padding-left:16px}
+  .alerta{color:#ffb36b;font-size:13px;margin-top:6px}
   @media (max-width:900px){.app{flex-direction:column}.panel{width:100%}}
 </style>
 </head>
@@ -45,15 +55,19 @@
 <div class="app">
   <div class="stage">
     <canvas id="mundo"></canvas>
-    <div class="aviso">Clique num robô para ver o "cérebro" dele. Missão 3: os robôs agora têm <b>memória</b> (raw → wiki → output). Feche a página e abra de novo: eles lembram. Os vereditos ainda são sorteados (simulação).</div>
+    <div class="aviso">Clique num robô para ver o "cérebro" dele. Missão 6: o quadro verde da Sala Imobiliária e o cartão <span class="selo real">REAL</span> mostram o relatório verdadeiro do agente Sentinela. Todo o resto do mapa (pedidos, vereditos, memória) é <span class="selo sim">simulado</span>.</div>
   </div>
 
   <div class="panel">
     <div class="card">
       <h1>🌍 Mundo IA</h1>
-      <div class="sub">Missão 3 — A memória (raw → wiki → output)</div>
+      <div class="sub">Missão 6 — Trabalho de verdade</div>
       <div class="stats"><span>📅 Dia <b id="dia">1</b></span><span>🕗 <b id="relogio">08:00</b></span><span>🏆 <b id="concluidas">0</b></span><span>🚫 <b id="recusados">0</b></span><span>📄 Em andamento: <b id="ativas">0</b></span></div>
     </div>
+
+    <div class="card real" id="cardReal"></div>
+
+    <div class="card real" id="cardHist" hidden></div>
 
     <div class="card">
       <h2>Controles</h2>
@@ -89,7 +103,7 @@
     </div>
 
     <div class="card">
-      <h2>🗂️ Memória <span class="sub">(raw → wiki → output)</span></h2>
+      <h2>🗂️ Memória <span class="sub">(raw → wiki → output)</span> <span class="selo sim">simulado</span></h2>
       <div class="stats" style="margin-top:0"><span>raw <b id="mRaw">0</b></span><span>wiki <b id="mWiki">0</b></span><span>output <b id="mOut">0</b></span></div>
       <details open><summary>📖 Páginas da wiki</summary><div id="mPaginas" class="log" style="max-height:150px"></div></details>
       <details open><summary>🔎 Registro de acessos (quem leu / escreveu)</summary><div id="mAcessos" class="log" style="max-height:170px"></div></details>
@@ -98,7 +112,7 @@
     </div>
 
     <div class="card">
-      <h2>📜 Diário do mundo</h2>
+      <h2>📜 Diário do mundo <span class="selo sim">simulado</span></h2>
       <div class="log" id="log"></div>
     </div>
   </div>
@@ -129,6 +143,25 @@ function R(g, x, y, w, h, c){ g.fillStyle = c; g.fillRect(x, y, w, h); }
 function sombra(hex, f = 0.72){ const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n>>16&255)*f|0},${(n>>8&255)*f|0},${(n&255)*f|0})`; }
 
+/* ---------------- MISSÃO 6: DADOS REAIS DO AGENTE SENTINELA ----------------
+   Cópia fiel de dados_sentinela.json (o site é um arquivo só; embutir funciona até com dois cliques, sem servidor).
+   Só números de mercado e fontes públicas. NUNCA chave, token, ID de base ou e-mail: o repositório é público.
+   Processo mensal: todo dia 5, depois do relatório, acrescentar o mês no JSON e aqui (o mais novo PRIMEIRO). */
+const SENTINELA_REAL = {
+  zona: 'Las Condes, apartamento típico de 100 m² (comparáveis de 80 a 120 m²)',
+  relatorios: [
+    { data:'2026-12-05', regra:'v1.6', veredito:'NO DEAL', yield_liquido:2.98, yield_bruto:4.30,
+      regua:{ taxa:4.62, descricao:'depósito a plazo em pesos, 1 ano', banco:'BancoEstado', fonte:'página pública de taxas do BancoEstado (0,38% por 30 dias × 365/30)', qualidade:'amostra fraca: só 1 banco com taxa pública de 1 ano' },
+      premio:-1.64, corte:'regra v1.6: prêmio < 6 = NO DEAL; 6 a < 12 = TALVEZ; ≥ 12 = DEAL',
+      uf:{ valor:41474.35, fonte:'SII e Banco Central (iguais)', qualidade:'oficial' },
+      aluguel:{ mediana_uf_m2_mes:0.3772, aceitas:5, lidas:38, fontes:['TOCTOC','Yapo'], fontes_tipo:'anúncios públicos' },
+      preco:{ mediana_uf_m2:105.36, aceitas:3, lidas:26, fontes:['TOCTOC'], fontes_tipo:'anúncios públicos', qualidade:'amostra fraca: fonte única, só 3 comparáveis' } },
+  ],
+};
+const ultimoReal = SENTINELA_REAL.relatorios[0];
+const dataBR = iso => iso.split('-').reverse().join('/');
+const num = (v, c = 2) => v.toLocaleString('pt-BR', {minimumFractionDigits:c, maximumFractionDigits:c}).replace('-', '−');
+
 /* ---------------------------- O MAPA ---------------------------- */
 // Cada sala: posição (x,y), tamanho (w,h) contando as paredes, cores do piso e objetos.
 // rx/ry = posição do objeto DENTRO da sala. spot = onde o agente fica de pé para usar o objeto.
@@ -148,7 +181,7 @@ const SALAS = [
     {k:'inbox', n:'caixa', rx:10, ry:8, spot:[9,8]} ]},
   { id:'imo', nome:'🏢 Sala Imobiliária', x:26, y:0, w:14, h:11, piso:['#4b7566','#456b5d'], objs:[
     {k:'screen', rx:2, ry:1, w:3},
-    {k:'chart', rx:8, ry:1, w:4},
+    {k:'realboard', rx:7, ry:1, w:6, h:2},   // Missão 6: quadro com o último relatório REAL
     {k:'desk', n:'mesa', rx:2, ry:4, w:3, spot:[3,5]},
     {k:'maptable', rx:8, ry:5, w:3, h:2},
     {k:'plant', rx:1, ry:9}, {k:'plant', rx:12, ry:9},
@@ -237,8 +270,8 @@ const ETAPAS = {
               ini:'Deixa eu pesquisar...', fim:() => 'Achei os dados! 📚',
               res:t => t.lembrou ? `reaproveitou a wiki de ${t.lembrou.nome} + 1 fonte nova` : pick(['3 fontes públicas consultadas','5 anúncios comparáveis achados','dados do bairro reunidos'])},
   analise:   {sala:'imo', obj:'mesa',    dur:5, rotulo:'Analisando',      prox:'roteiro',
-              ini:'Hora de fazer as contas...', fim:t => `Veredito: ${t.veredito}`,
-              res:t => { t.veredito = pick(['DEAL ✅','NO DEAL ❌','TALVEZ 🤔']); return `veredito ${t.veredito}`; }},
+              ini:'Hora de fazer as contas...', fim:t => `Veredito simulado: ${t.veredito}`,
+              res:t => { t.veredito = pick(['DEAL ✅','NO DEAL ❌','TALVEZ 🤔']); return `veredito ${t.veredito} (simulado)`; }},
   roteiro:   {sala:'est', obj:'mesa',    dur:4, rotulo:'Escrevendo',      prox:'envio',
               ini:'Vou escrever o resumo.', fim:() => 'Texto pronto ✍️', res:() => 'resumo de 3 linhas escrito'},
   envio:     {sala:'cor', obj:'correio', dur:2, rotulo:'Embalando',       prox:'relatorio',
@@ -355,7 +388,7 @@ function pensar(a){
     }});
     if (t.etapa === 'analise') a.fila.push({tipo:'fazer', fn:() => {
       const p = lerWiki(a, t, 'ver vereditos anteriores');
-      if (p && p.estudos){ falar(a, `📖 Da última vez: ${p.fatos[0].split('→ ')[1]}`); a.pensamento = `Memória: ${p.fatos[0]}`; }
+      if (p && p.estudos){ falar(a, `📖 Da última vez (simulado): ${p.fatos[0].split('→ ')[1]}`); a.pensamento = `Memória (simulada): ${p.fatos[0]}`; }
     }});
     a.fila.push(trab);
     return;
@@ -595,6 +628,15 @@ function desenharObj(g, o){
       for (let i = 0; i < 5; i++) R(g, X + 5 + i * 8, Y + 10 - (3 + (i * 7) % 6), 5, 3 + (i * 7) % 6, '#4fd18b'); break;
     case 'chart': R(g, X, Y + 1, W, 11, '#111318'); R(g, X + 1, Y + 2, W - 2, 9, '#1a1d2b');
       { let yy = 8; for (let i = 0; i < W - 4; i += 2){ yy = Math.max(3, Math.min(10, yy + ((i * 13) % 5) - 2)); R(g, X + 2 + i, Y + yy, 2, 1, i % 6 < 3 ? '#4fd18b' : '#ff6b6b'); } } break;
+    case 'realboard': {   // quadro REAL: moldura verde, selo, data e veredito do último relatório
+      R(g, X, Y, W, H - 2, '#1f8a55'); R(g, X + 1, Y + 1, W - 2, H - 4, '#0f1a14');
+      R(g, X + 3, Y + 3, 22, 9, '#1f8a55');
+      g.font = `600 7px ${FONTE}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.fillStyle = '#ffffff'; g.fillText('REAL', X + 5, Y + 8);
+      g.fillStyle = '#d6daea'; g.fillText(dataBR(ultimoReal.data).slice(0, 5) + ' · Las Condes', X + 29, Y + 8);
+      g.font = `600 10px ${FONTE}`; g.fillStyle = '#ff6b6b'; g.fillText(ultimoReal.veredito, X + 5, Y + 20);
+      g.font = `600 7px ${FONTE}`; g.fillStyle = '#e8b04a'; g.fillText(`Yield ${num(ultimoReal.yield_liquido)}%`, X + 54, Y + 20);
+      break; }
     case 'maptable': R(g, X, Y + 2, W, H - 4, '#6e4a2a'); R(g, X + 2, Y + 4, W - 4, H - 8, '#cfe3c0');
       R(g, X + 2, Y + 12, W - 4, 2, '#f4f1e6'); R(g, X + 20, Y + 4, 2, H - 8, '#f4f1e6'); R(g, X + 10, Y + 8, 3, 3, '#d14b4b'); R(g, X + 30, Y + 18, 3, 3, '#d14b4b'); R(g, X + 36, Y + 7, 3, 3, '#3b6fd1'); break;
     case 'plant': R(g, X + 5, Y + 10, 6, 5, '#a0522d'); R(g, X + 5, Y + 10, 6, 1, '#c06a3d'); R(g, X + 3, Y + 4, 10, 7, '#3f9b4f'); R(g, X + 6, Y + 1, 4, 5, '#57b866'); R(g, X + 4, Y + 5, 2, 2, '#6fd07e'); break;
@@ -683,6 +725,36 @@ AGENTES.forEach(a => {
   el.onclick = () => { mundo.selecionado = a; };
   a.el = el; $('lista').appendChild(el);
 });
+/* --------- MISSÃO 6: cartão do último relatório REAL + histórico mensal (desenhados uma vez) --------- */
+function renderReal(){
+  const r = ultimoReal;
+  $('cardReal').innerHTML = `<h2>📡 Sentinela — relatório <span class="selo real">REAL</span></h2>
+    <div class="sub">${dataBR(r.data)} · ${esc(SENTINELA_REAL.zona)} · regra ${r.regra}</div>
+    <div class="vered">${esc(r.veredito)}</div>
+    <table class="tab">
+      <tr><td>Yield líquido</td><td><b>${num(r.yield_liquido)}%</b> ao ano (bruto ${num(r.yield_bruto)}%)</td></tr>
+      <tr><td>Comparado com</td><td>${num(r.regua.taxa)}% ao ano: ${esc(r.regua.descricao)}, ${esc(r.regua.banco)}</td></tr>
+      <tr><td>Prêmio</td><td><b>${num(r.premio)}</b> ponto (${num(r.yield_liquido)} − ${num(r.regua.taxa)})</td></tr>
+      <tr><td>Critério</td><td>${esc(r.corte)}</td></tr>
+      <tr><td>UF do dia</td><td>${num(r.uf.valor)} pesos</td></tr>
+      <tr><td>Amostras</td><td>aluguel: ${r.aluguel.aceitas} aceitas de ${r.aluguel.lidas} lidas · preço: ${r.preco.aceitas} aceitas de ${r.preco.lidas}</td></tr>
+    </table>
+    <details><summary>📚 De onde vem cada número</summary><ul class="fontes">
+      <li><b>UF</b> ${num(r.uf.valor)}: ${esc(r.uf.fonte)} (${esc(r.uf.qualidade)}).</li>
+      <li><b>Taxa</b> ${num(r.regua.taxa)}%: ${esc(r.regua.fonte)}. ${esc(r.regua.qualidade)}.</li>
+      <li><b>Aluguel</b> mediana ${num(r.aluguel.mediana_uf_m2_mes, 4)} UF/m² por mês: ${esc(r.aluguel.fontes_tipo)} (${r.aluguel.fontes.map(esc).join(', ')}).</li>
+      <li><b>Preço</b> mediana ${num(r.preco.mediana_uf_m2)} UF/m²: ${esc(r.preco.fontes_tipo)} (${r.preco.fontes.map(esc).join(', ')}). ${esc(r.preco.qualidade)}.</li>
+      <li><b>Yield líquido</b> = resultado operacional do ano (aluguel − custos − vacância) ÷ preço de compra. Calculado pelo agente com essas medianas.</li>
+    </ul></details>
+    <div class="alerta">⚠️ Amostra fraca (preço de uma fonte só, 3 comparáveis). Não é recomendação de compra.</div>
+    <div class="sub" style="margin-top:4px">Clique no robô Sentinela para ver o histórico mês a mês.</div>`;
+  const linhas = SENTINELA_REAL.relatorios.map(x => `<tr><td>${dataBR(x.data)} <span class="sub">(${x.regra})</span></td>
+      <td><b style="color:#ff6b6b">${esc(x.veredito)}</b> · Yield ${num(x.yield_liquido)}% · taxa ${num(x.regua.taxa)}% · prêmio ${num(x.premio)}</td></tr>`).join('');
+  $('cardHist').innerHTML = `<h2>📈 Histórico do Sentinela <span class="selo real">REAL</span></h2>
+    <div class="sub">Track record: o que o agente disse em cada mês, sem apagar nada. Um relatório por mês (dia 5).</div>
+    <table class="tab" style="margin-top:4px">${linhas}</table>
+    <div class="alerta">ℹ️ A régua mudou na v1.7 (dez/2026): de 01/2027 em diante o agente compara com o depósito em UF do Banco Central, e não com a taxa de um banco em pesos. Os prêmios antes e depois não se comparam 1 a 1.</div>`;
+}
 const NOMES_ESTADO = {andando:'🚶 andando', trabalhando:'⚙️', parado:'💤 parado', pensando:'💭 consultando o cérebro'};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 let consultaMostrada = null;
@@ -710,6 +782,7 @@ function atualizarPainel(){
     const bar = a.el.querySelector('.bar i'); bar.style.width = a.energia + '%'; bar.style.background = a.energia < 25 ? '#ff5c5c' : '#4fd18b';
   }
   const a = mundo.selecionado;
+  $('cardHist').hidden = !(a && a.id === 'sent');
   if (a){
     $('cerebroTitulo').textContent = `🧠 Cérebro do ${a.nome}`;
     const t = a.tarefa;
@@ -721,6 +794,8 @@ function atualizarPainel(){
       <div id="pens"></div>
       <div class="sub" style="margin-top:6px">${temCerebro
         ? `Rota dos pedidos: decidida pelo cérebro (agora: <b>${CEREBRO.modo === 'teste' ? 'teste grátis' : CEREBRO.modelo}</b>). O resto: regras fixas.`
+        : a.id === 'sent'
+        ? 'No mapa, os vereditos deste robô são <b>simulados</b> (sorteio). O trabalho de verdade dele está no cartão <span class="selo real">REAL</span> e no histórico acima.'
         : 'Este robô ainda usa só regras fixas (if/else).'}</div>`;
     $('pens').textContent = '💭 ' + a.pensamento;
   }
@@ -748,6 +823,9 @@ cv.onclick = e => {
   const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left) / r.width * COLS * T, wy = (e.clientY - r.top) / r.height * ROWS * T;
   let melhor = null, dm = 14;
   for (const a of AGENTES){ const d = Math.hypot(a.x + 8 - wx, a.y + 8 - wy); if (d < dm){ dm = d; melhor = a; } }
+  // Missão 6: clicar no quadro REAL também abre o histórico do Sentinela
+  const qb = salaDe('imo').objs.find(o => o.k === 'realboard');
+  if (!melhor && wx >= qb.x * T && wx < (qb.x + qb.w) * T && wy >= qb.y * T && wy < (qb.y + qb.h) * T) melhor = AGENTES.find(a => a.id === 'sent');
   if (melhor) mundo.selecionado = melhor;
 };
 
@@ -769,7 +847,7 @@ function laco(agora){
 }
 
 function iniciarMundo(){
-  desenharFundo(); mundo.selecionado = AGENTES[0]; carregarMemoria();
+  desenharFundo(); renderReal(); mundo.selecionado = AGENTES[0]; carregarMemoria();
   log('🌍 O Mundo IA acordou. 5 robôs prontos para trabalhar.', '#e8b04a');
   const np = Object.keys(MEM.wiki).length;
   if (np) log(`📚 Dia ${MEM.dia}: o mundo lembra! ${np} página(s) na wiki, ${MEM.raw.length} notas no raw.`, '#7fd6c2');
