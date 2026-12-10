@@ -69,6 +69,8 @@
 
     <div class="card real" id="cardHist" hidden></div>
 
+    <div class="card real" id="cardCarteiro" hidden></div>
+
     <div class="card">
       <h2>Controles</h2>
       <div class="row">
@@ -162,6 +164,15 @@ const ultimoReal = SENTINELA_REAL.relatorios[0];
 const dataBR = iso => iso.split('-').reverse().join('/');
 const num = (v, c = 2) => v.toLocaleString('pt-BR', {minimumFractionDigits:c, maximumFractionDigits:c}).replace('-', '−');
 
+/* ---------------- CARTEIRO REAL: o Entregador do Jurídico ----------------
+   Só contagens de status da caixa do Jurídico. NUNCA o texto das perguntas, nomes de projetos ou IDs:
+   o repositório é público. Atualizar junto com o Sentinela (dia 5), recontando a coluna Status. */
+const CARTEIRO_REAL = {
+  contado_em:'2026-12-10', ultima_entrega:'2026-12-06', passa:'todo dia às 9h, quando o app do Claude está aberto',
+  respondidas:8, precisa_vaz:4, na_fila:1, canceladas:2,
+};
+CARTEIRO_REAL.total = CARTEIRO_REAL.respondidas + CARTEIRO_REAL.precisa_vaz + CARTEIRO_REAL.na_fila + CARTEIRO_REAL.canceladas;
+
 /* ---------------------------- O MAPA ---------------------------- */
 // Cada sala: posição (x,y), tamanho (w,h) contando as paredes, cores do piso e objetos.
 // rx/ry = posição do objeto DENTRO da sala. spot = onde o agente fica de pé para usar o objeto.
@@ -201,6 +212,7 @@ const SALAS = [
     assentos:[[2,4],[4,4],[2,7],[4,7],[8,6],[10,6],[5,9],[6,9]] },
   { id:'cor', nome:'📦 Correio', x:26, y:13, w:14, h:12, piso:['#666b77','#5e636e'], objs:[
     {k:'mailbox', n:'correio', rx:3, ry:3, spot:[3,4]},
+    {k:'mailboard', rx:7, ry:1, w:6, h:2},   // quadro REAL do Carteiro (Entregador do Jurídico)
     {k:'table', rx:8, ry:3, w:4},
     {k:'box', rx:11, ry:10}, {k:'box', rx:12, ry:10}, {k:'box', rx:12, ry:9},
     {k:'plant', rx:1, ry:10},
@@ -637,6 +649,15 @@ function desenharObj(g, o){
       g.font = `600 10px ${FONTE}`; g.fillStyle = '#ff6b6b'; g.fillText(ultimoReal.veredito, X + 5, Y + 20);
       g.font = `600 7px ${FONTE}`; g.fillStyle = '#e8b04a'; g.fillText(`Yield ${num(ultimoReal.yield_liquido)}%`, X + 54, Y + 20);
       break; }
+    case 'mailboard': {   // quadro REAL do Carteiro: só contagens
+      R(g, X, Y, W, H - 2, '#1f8a55'); R(g, X + 1, Y + 1, W - 2, H - 4, '#0f1a14');
+      R(g, X + 3, Y + 3, 22, 9, '#1f8a55');
+      g.font = `600 7px ${FONTE}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.fillStyle = '#ffffff'; g.fillText('REAL', X + 5, Y + 8);
+      g.fillStyle = '#d6daea'; g.fillText('Jurídico', X + 29, Y + 8);
+      g.font = `600 10px ${FONTE}`; g.fillStyle = '#e8b04a'; g.fillText(`${CARTEIRO_REAL.na_fila} na fila`, X + 5, Y + 20);
+      g.font = `600 7px ${FONTE}`; g.fillStyle = '#4fd18b'; g.fillText(`${CARTEIRO_REAL.respondidas} resp.`, X + 56, Y + 20);
+      break; }
     case 'maptable': R(g, X, Y + 2, W, H - 4, '#6e4a2a'); R(g, X + 2, Y + 4, W - 4, H - 8, '#cfe3c0');
       R(g, X + 2, Y + 12, W - 4, 2, '#f4f1e6'); R(g, X + 20, Y + 4, 2, H - 8, '#f4f1e6'); R(g, X + 10, Y + 8, 3, 3, '#d14b4b'); R(g, X + 30, Y + 18, 3, 3, '#d14b4b'); R(g, X + 36, Y + 7, 3, 3, '#3b6fd1'); break;
     case 'plant': R(g, X + 5, Y + 10, 6, 5, '#a0522d'); R(g, X + 5, Y + 10, 6, 1, '#c06a3d'); R(g, X + 3, Y + 4, 10, 7, '#3f9b4f'); R(g, X + 6, Y + 1, 4, 5, '#57b866'); R(g, X + 4, Y + 5, 2, 2, '#6fd07e'); break;
@@ -754,6 +775,18 @@ function renderReal(){
     <div class="sub">Track record: o que o agente disse em cada mês, sem apagar nada. Um relatório por mês (dia 5).</div>
     <table class="tab" style="margin-top:4px">${linhas}</table>
     <div class="alerta">ℹ️ A régua mudou na v1.7 (dez/2026): de 01/2027 em diante o agente compara com o depósito em UF do Banco Central, e não com a taxa de um banco em pesos. Os prêmios antes e depois não se comparam 1 a 1.</div>`;
+  const c = CARTEIRO_REAL;
+  $('cardCarteiro').innerHTML = `<h2>📬 Carteiro do Jurídico <span class="selo real">REAL</span></h2>
+    <div class="sub">Agente de verdade que leva as perguntas dos projetos ao Jurídico e devolve as respostas. Passa ${esc(c.passa)}.</div>
+    <table class="tab" style="margin-top:4px">
+      <tr><td>Perguntas</td><td><b>${c.total}</b> no total</td></tr>
+      <tr><td>Respondidas</td><td><b style="color:#4fd18b">${c.respondidas}</b></td></tr>
+      <tr><td>Esperando o Vaz</td><td><b style="color:#e8b04a">${c.precisa_vaz}</b> (a resposta pede uma decisão dele)</td></tr>
+      <tr><td>Na fila</td><td><b>${c.na_fila}</b></td></tr>
+      <tr><td>Canceladas</td><td>${c.canceladas}</td></tr>
+      <tr><td>Última entrega</td><td>${dataBR(c.ultima_entrega)}</td></tr>
+    </table>
+    <div class="sub" style="margin-top:4px">Contagem de ${dataBR(c.contado_em)}. Só números: o conteúdo das perguntas é privado.</div>`;
 }
 const NOMES_ESTADO = {andando:'🚶 andando', trabalhando:'⚙️', parado:'💤 parado', pensando:'💭 consultando o cérebro'};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -783,6 +816,7 @@ function atualizarPainel(){
   }
   const a = mundo.selecionado;
   $('cardHist').hidden = !(a && a.id === 'sent');
+  $('cardCarteiro').hidden = !(a && a.id === 'mens');
   if (a){
     $('cerebroTitulo').textContent = `🧠 Cérebro do ${a.nome}`;
     const t = a.tarefa;
@@ -796,6 +830,8 @@ function atualizarPainel(){
         ? `Rota dos pedidos: decidida pelo cérebro (agora: <b>${CEREBRO.modo === 'teste' ? 'teste grátis' : CEREBRO.modelo}</b>). O resto: regras fixas.`
         : a.id === 'sent'
         ? 'No mapa, os vereditos deste robô são <b>simulados</b> (sorteio). O trabalho de verdade dele está no cartão <span class="selo real">REAL</span> e no histórico acima.'
+        : a.id === 'mens'
+        ? 'No mapa, as entregas deste robô são <b>simuladas</b>. O trabalho de verdade (o carteiro do Jurídico) está no cartão <span class="selo real">REAL</span> acima.'
         : 'Este robô ainda usa só regras fixas (if/else).'}</div>`;
     $('pens').textContent = '💭 ' + a.pensamento;
   }
@@ -826,6 +862,8 @@ cv.onclick = e => {
   // Missão 6: clicar no quadro REAL também abre o histórico do Sentinela
   const qb = salaDe('imo').objs.find(o => o.k === 'realboard');
   if (!melhor && wx >= qb.x * T && wx < (qb.x + qb.w) * T && wy >= qb.y * T && wy < (qb.y + qb.h) * T) melhor = AGENTES.find(a => a.id === 'sent');
+  const qc = salaDe('cor').objs.find(o => o.k === 'mailboard');   // quadro do Carteiro → Mensageiro
+  if (!melhor && wx >= qc.x * T && wx < (qc.x + qc.w) * T && wy >= qc.y * T && wy < (qc.y + qc.h) * T) melhor = AGENTES.find(a => a.id === 'mens');
   if (melhor) mundo.selecionado = melhor;
 };
 
